@@ -1,15 +1,16 @@
-import {getCommitsLanguageSVGWithThemeName} from '../../src/cards/most-commit-language-card';
+import {dispatchMostCommitLanguageSVG} from '../../src/utils/owner-dispatch';
 import {getGitHubToken} from '../utils/github-token-updater';
 import {getErrorMsgCard} from '../utils/error-card';
 import {sendAnalytics} from '../../src/utils/analytics';
 import {CONST_CACHE_CONTROL} from '../../src/const/cache';
+import {resolveThemeName} from '../../src/const/theme';
 import {translateLanguage} from '../../src/utils/translator';
 import type {VercelRequest, VercelResponse} from '@vercel/node';
 
 export default async (req: VercelRequest, res: VercelResponse) => {
-    const {username, theme = 'default', exclude = ''} = req.query;
+    const {username, theme: rawTheme = 'default', exclude = ''} = req.query;
 
-    if (typeof theme !== 'string') {
+    if (typeof rawTheme !== 'string') {
         res.status(400).send('theme must be a string');
         return;
     }
@@ -21,6 +22,7 @@ export default async (req: VercelRequest, res: VercelResponse) => {
         res.status(400).send('exclude must be a string');
         return;
     }
+    const theme = resolveThemeName(rawTheme);
     const excludeArr = <string[]>[];
     exclude.split(',').forEach(function (val) {
         const translatedLanguage = translateLanguage(val);
@@ -32,7 +34,7 @@ export default async (req: VercelRequest, res: VercelResponse) => {
         let tokenIndex = 0;
         while (true) {
             try {
-                const cardSVG = await getCommitsLanguageSVGWithThemeName(username, theme, excludeArr, token);
+                const cardSVG = await dispatchMostCommitLanguageSVG(username, theme, excludeArr, token);
                 await sendAnalytics('most-commit-language-card', {username, theme}, req.headers);
                 res.setHeader('Content-Type', 'image/svg+xml');
                 res.setHeader('Cache-Control', CONST_CACHE_CONTROL);
@@ -51,6 +53,7 @@ export default async (req: VercelRequest, res: VercelResponse) => {
         }
     } catch (err: any) {
         console.log(err);
+        res.setHeader('Content-Type', 'image/svg+xml');
         res.send(getErrorMsgCard(err.message, theme));
     }
 };
